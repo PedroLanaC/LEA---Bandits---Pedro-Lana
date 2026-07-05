@@ -5,7 +5,7 @@ Este script gera as simulações, tabelas e figuras usadas no relatório final:
 - Parte 2: comparação de políticas em um bandit Poisson.
 
 Execute com:
-    python lea_bandits_solution_exploratorio.py
+    python lea_bandits_pedrolana.py
 
 Os resultados são salvos por padrão em /mnt/data/lea_bandits_exploratorio.
 """
