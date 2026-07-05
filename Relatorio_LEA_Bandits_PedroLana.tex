@@ -1,0 +1,307 @@
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{xcolor}
+\geometry{margin=2.3cm}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small, labelfont=bf}
+
+\title{Trabalho LEA: Bandits\\\large Inferência após seleção e recompensa acumulada em bandits Poisson}
+\author{Pedro Lana Cordeiro}
+\date{Julho de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Repositório GitHub:}\\\url{https://github.com/PedroLanaC/LEA---Bandits---Pedro-Lana}\\
+\textbf{Observação:} o relatório foi construído a partir de simulações reprodutíveis. O script principal gera automaticamente os arquivos CSV e as figuras usados aqui.
+\end{minipage}}
+\end{center}
+
+\section*{Resumo executivo}
+
+Este trabalho ilustra duas ideias centrais em decisões sequenciais. Primeiro, em experimentos adaptativos, a inferência feita depois de selecionar o braço com maior média amostral sofre um efeito de ``vencedor por ruído'': mesmo quando todos os braços têm média verdadeira zero, o braço selecionado tende a apresentar média positiva. Por isso, o intervalo usual de 95\%, centrado na média vencedora e calculado como se o braço tivesse sido escolhido antes dos dados, não mantém cobertura nominal em geral.
+
+Segundo, no exemplo Poisson, as políticas que maximizam recompensa acumulada não são necessariamente as que estimam melhor todos os parâmetros. Thompson Sampling obteve a maior recompensa média, mas concentrou rapidamente as alocações na melhor campanha; a alocação uniforme, embora muito inferior em recompensa, foi a melhor para estimar todos os $\lambda_a$. Esse contraste é a manifestação prática do trade-off entre exploração e exploração do melhor braço.
+
+\section{Desenho das simulações}
+
+Foram consideradas cinco ações $A=\{1,\ldots,5\}$. Na Parte 1, sob o caso nulo $\mu_1=\cdots=\mu_5=0$, as recompensas seguem
+\[
+R_t\mid a_t=a \sim N(\mu_a,1).
+\]
+Ao fim de cada experimento, selecionei o braço com maior média amostral,
+\[
+\hat a = \arg\max_a \hat\mu_a,
+\]
+e construí o intervalo usual
+\[
+\hat\mu_{\hat a} \pm 1,96\frac{1}{\sqrt{n_{\hat a}}}.
+\]
+Esse intervalo é propositalmente ingênuo: ele ignora que $\hat a$ foi escolhido depois de olhar para as médias. A simulação principal usou $B=15.000$ repetições e horizonte $T=250$; também foi feita uma análise de sensibilidade para $T\in\{50,100,250,500\}$.
+
+Na Parte 2, as recompensas diárias de cadastro foram simuladas como
+\[
+R_t\mid a_t=a \sim \operatorname{Poisson}(\lambda_a), \qquad \lambda=(18,20,21,23,27).
+\]
+Usei prioris independentes $\lambda_a\sim\operatorname{Gamma}(\alpha_0,\beta_0)$, com parametrização por taxa, escolhendo $\alpha_0=2$ e $\beta_0=0,1$. Essa priori tem média $\alpha_0/\beta_0=20$ e desvio padrão $\sqrt{\alpha_0}/\beta_0\approx 14,1$. Ela é razoável porque coloca a média inicial na escala esperada de cadastros diários, mas ainda é suficientemente difusa para não dominar as observações.
+
+\section{Parte 1: inferência após seleção}
+
+\subsection{Resultados principais}
+
+A Tabela \ref{tab:p1-resumo} resume a cobertura empírica do intervalo usual após seleção. A coluna ``Cob. braço 1'' é um comparador: nela o intervalo é calculado para o braço 1, sem selecionar o maior estimador ao final. Esse comparador não resolve todos os problemas de amostragem adaptativa, mas ajuda a separar o efeito de simplesmente olhar para um braço fixo do efeito adicional de escolher o vencedor observado.
+
+\begin{table}[H]
+\centering
+\caption{Cobertura, viés de seleção e tamanho amostral do braço vencedor na Parte 1.}
+\label{tab:p1-resumo}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Política & Cob. pós-seleção & Cob. braço 1 & Média vencedora & n vencedor médio & Largura IC média \\
+\midrule
+Uniforme & 0,883 & 0,952 & 0,166 & 49,6 & 0,560 \\
+Greedy & 0,947 & 0,963 & 0,022 & 225,4 & 0,268 \\
+UCB & 0,909 & 0,934 & 0,116 & 76,0 & 0,454 \\
+Thompson Sampling & 0,918 & 0,921 & 0,099 & 93,1 & 0,432 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/parte1_cobertura_vs_braco1.png}
+\caption{Cobertura do intervalo usual após seleção e para o braço 1. A linha tracejada indica 95\%.}
+\end{figure}
+
+A cobertura não ficou próxima de 95\% para todos os procedimentos. A alocação uniforme apresentou a cobertura mais baixa, cerca de 88,3\%, apesar de ser a política mais simples. Isso acontece porque, sob alocação uniforme, as cinco médias finais têm variâncias semelhantes; ao selecionar o máximo entre elas, escolhe-se justamente uma estimativa positivamente contaminada por ruído. A média vencedora foi aproximadamente 0,166 mesmo com todas as médias verdadeiras iguais a zero.
+
+Greedy ficou aparentemente próximo de 95\%, mas essa proximidade deve ser interpretada com cuidado. A política tende a se prender cedo ao braço que começa melhor por acaso; como passa a observá-lo muitas vezes, a média desse braço é puxada de volta para zero ao longo do tempo. Assim, a cobertura quase nominal aparece como uma compensação específica desse cenário nulo e desse horizonte, não como garantia inferencial geral.
+
+UCB e Thompson Sampling ficaram em posição intermediária. Elas exploram mais do que greedy e menos uniformemente do que a alocação aleatória. Como continuam favorecendo braços promissores, a média vencedora continua enviesada para cima; como o braço vencedor recebe amostras adicionais, o intervalo também pode ficar estreito. Essa combinação explica a subcobertura observada.
+
+\subsection{Distribuição da média vencedora e efeito winner's curse}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/parte1_distribuicao_media_vencedora.png}
+\caption{Distribuição da média amostral do braço selecionado, mesmo quando todos os braços têm média verdadeira zero.}
+\end{figure}
+
+A Figura acima mostra o principal mecanismo estatístico: a distribuição de $\hat\mu_{\hat a}$ está deslocada para valores positivos. Esse deslocamento não significa que exista um braço melhor; ele é produzido pela própria regra de escolher a maior média observada. Em outras palavras, a seleção transforma flutuações aleatórias positivas em evidência aparente.
+
+Esse fenômeno é mais evidente na política uniforme, pois todos os braços recebem aproximadamente o mesmo número de observações. Nesse caso, selecionar o maior entre cinco estimadores simétricos é muito parecido com reportar o máximo de cinco ruídos. Em UCB e Thompson Sampling, a regra adaptativa mistura dois mecanismos: primeiro seleciona braços por desempenho aparente; depois passa a coletar mais dados em braços que parecem promissores. O resultado é uma média vencedora menor do que na alocação uniforme, mas ainda sistematicamente positiva.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/parte1_vies_vs_largura.png}
+\caption{Relação entre o viés médio da média vencedora e a largura média do intervalo usual.}
+\end{figure}
+
+A Figura evidencia que a falha de cobertura depende da relação entre duas quantidades: o deslocamento positivo do estimador vencedor e a incerteza declarada pelo intervalo. A política uniforme tem o maior deslocamento, mas também intervalos mais largos. UCB e Thompson Sampling reduzem parcialmente a variância por alocar mais observações ao vencedor, mas continuam carregando viés de seleção. Greedy, nesse cenário, produz intervalos estreitos e pouco deslocamento médio, por isso parece menos problemática na cobertura marginal.
+
+\subsection{Cobertura por horizonte e por tamanho amostral do vencedor}
+
+\begin{table}[H]
+\centering
+\caption{Sensibilidade da cobertura após seleção ao horizonte do experimento.}
+\label{tab:p1-sens}
+\resizebox{0.85\textwidth}{!}{%
+\begin{tabular}{rrrrr}
+\toprule
+T & Uniforme & Greedy & UCB & Thompson Sampling \\
+\midrule
+50 & 0,884 & 0,939 & 0,907 & 0,915 \\
+100 & 0,879 & 0,947 & 0,911 & 0,916 \\
+250 & 0,884 & 0,946 & 0,912 & 0,917 \\
+500 & 0,884 & 0,952 & 0,909 & 0,924 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/parte1_sensibilidade_T.png}
+\caption{Cobertura após seleção para diferentes horizontes $T$.}
+\end{figure}
+
+A análise de sensibilidade mostra que aumentar $T$ não elimina automaticamente o problema. Na política uniforme, a cobertura permanece perto de 88\% em todos os horizontes avaliados. Isso é esperado: com mais observações, as médias de todos os braços ficam mais precisas, mas o intervalo também fica mais estreito; a seleção do máximo continua deslocando a distribuição do estimador vencedor. Em UCB e Thompson Sampling a cobertura também fica abaixo de 95\% em todos os horizontes, embora com pequenas variações.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/parte1_cobertura_por_n.png}
+\caption{Cobertura condicional aproximada em faixas de $n_{\hat a}$, o número de observações do braço vencedor.}
+\end{figure}
+
+A cobertura por faixa de tamanho amostral revela um padrão importante. Para UCB e Thompson Sampling, quando o braço vencedor recebeu muitas observações, a cobertura tende a cair. A explicação é que receber muitas observações é, em si, um sinal de que o braço teve uma trajetória inicial favorável e continuou sendo escolhido. O intervalo final usa apenas $n_{\hat a}$ para medir incerteza, mas ignora que o próprio $n_{\hat a}$ foi produzido por uma política dependente das recompensas.
+
+\subsection{Respostas às perguntas da Parte 1}
+
+\textbf{1. A cobertura empírica fica próxima de 95\% para todos os procedimentos?} Não. A cobertura ficou abaixo de 95\% para alocação uniforme, UCB e Thompson Sampling. Greedy ficou próximo de 95\% neste cenário específico, mas por uma razão acidental: ela tende a concentrar rapidamente observações em um braço escolhido por sorte inicial, o que reduz o viés médio final nesse caso nulo. Isso não invalida o ponto central: o intervalo usual não é calibrado para inferência pós-seleção.
+
+\textbf{2. Como as diferentes políticas afetam a distribuição de $\hat\mu_{\hat a}$?} A política uniforme produz a média vencedora mais deslocada para cima, porque escolhe o máximo entre estimadores com variâncias parecidas. UCB e Thompson Sampling reduzem parcialmente esse deslocamento por amostrar mais os braços promissores, mas ainda favorecem trajetórias positivas. Greedy concentra fortemente em um braço desde cedo; no nulo, isso faz a média final do vencedor se aproximar mais de zero, embora a decisão inicial continue altamente dependente de ruído.
+
+\textbf{3. Por que isso é relevante em testes A/B, ensaios clínicos adaptativos ou seleção de modelos?} Em testes A/B, escolher a versão com maior taxa observada e depois reportar um intervalo ingênuo tende a superestimar o efeito da versão vencedora. Em ensaios clínicos adaptativos, um tratamento pode parecer superior porque foi selecionado após múltiplas comparações e realocações dependentes dos resultados. Em seleção de modelos, o modelo com melhor validação observada pode ter desempenho superestimado. Em todos os casos, o problema não é apenas estimar um parâmetro; é estimar um parâmetro depois de uma regra de seleção guiada pelos próprios dados.
+
+\section{Parte 2: recompensa acumulada no exemplo Poisson}
+
+\subsection{Recompensa, regret e exploração}
+
+A Tabela \ref{tab:p2-resumo} compara as políticas por recompensa acumulada, regret em relação ao oráculo que sempre escolheria a campanha 5, proporção de alocação na melhor campanha, entropia da alocação e qualidade de estimação dos $\lambda_a$.
+
+\begin{table}[H]
+\centering
+\caption{Resumo comparativo das políticas no bandit Poisson.}
+\label{tab:p2-resumo}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+Política & Recompensa média & Regret médio & Eficiência & Prop. camp. 5 & Entropia & Prob. presa subótimo & RMSE todos \\
+\midrule
+Uniforme & 7957,6 & 1897,5 & 0,807 & 0,200 & 0,997 & 1,000 & 0,525 \\
+Greedy & 9564,6 & 291,2 & 0,971 & 0,825 & 0,071 & 0,160 & 3,057 \\
+Epsilon-greedy & 9561,2 & 293,6 & 0,970 & 0,860 & 0,309 & 0,036 & 1,295 \\
+UCB & 9635,8 & 220,5 & 0,978 & 0,891 & 0,289 & 0,000 & 1,793 \\
+Thompson Sampling & 9718,2 & 136,0 & 0,986 & 0,934 & 0,193 & 0,001 & 2,205 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/parte2_recompensa_acumulada.png}
+\caption{Recompensa acumulada média ao longo de 365 dias.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/parte2_regret_acumulado.png}
+\caption{Regret acumulado médio em relação ao oráculo que sempre escolhe a campanha 5.}
+\end{figure}
+
+A política com maior recompensa acumulada foi Thompson Sampling, com média de aproximadamente 9718 cadastros em 365 dias, contra 9855 do oráculo. Isso corresponde a uma eficiência de cerca de 98,6\% em relação ao cenário ideal que já conheceria a melhor campanha desde o início. UCB aparece em seguida, com maior exploração e regret mais alto. Greedy e $\epsilon$-greedy ficaram próximas em recompensa média, mas com perfis de risco bem diferentes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/parte2_boxplot_recompensa_final.png}
+\caption{Distribuição da recompensa acumulada final. Greedy tem maior variabilidade, sinal de risco de aprisionamento em campanhas subótimas.}
+\end{figure}
+
+A distribuição da recompensa final mostra uma fraqueza importante da política greedy: embora sua média seja relativamente alta, sua variabilidade é muito maior. Isso ocorre porque, quando a campanha 5 parece ruim nas primeiras observações ou uma campanha subótima parece muito boa por acaso, a política greedy quase não tem mecanismo para corrigir o erro. Na simulação, cerca de 16\% das trajetórias greedy terminaram com menos de metade das alocações na campanha 5, caracterizando aprisionamento em braço subótimo.
+
+\subsection{Dinâmica de alocação}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/parte2_alocacao_composicao.png}
+\caption{Composição média das alocações por campanha ao fim do experimento.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/parte2_dinamica_melhor_campanha.png}
+\caption{Proporção média de escolhas da campanha 5 em janelas de tempo.}
+\end{figure}
+
+Thompson Sampling concentrou mais rapidamente as decisões na campanha 5: em média, 93,4\% das alocações foram para a melhor campanha. UCB também convergiu para a campanha 5, mas manteve maior exploração, com aproximadamente 89,1\% das escolhas no melhor braço. $\epsilon$-greedy manteve exploração forçada, o que explica sua entropia maior e sua perda de recompensa em relação a Thompson Sampling. A alocação uniforme é a política que mais explora, mas não explora de forma inteligente: ela continua gastando cerca de 80\% dos dias em campanhas subótimas mesmo depois de muita informação acumulada.
+
+\begin{table}[H]
+\centering
+\caption{Alocação e estimação da melhor campanha.}
+\label{tab:p2-alloc5}
+\resizebox{0.80\textwidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule
+Política & Prop. campanha 5 & n médio campanha 5 & lambda5 estimado \\
+\midrule
+Uniforme & 0,200 & 73,1 & 26,988 \\
+Greedy & 0,825 & 301,0 & 25,834 \\
+Epsilon-greedy & 0,860 & 314,0 & 26,946 \\
+UCB & 0,891 & 325,4 & 26,999 \\
+Thompson Sampling & 0,934 & 340,8 & 26,993 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Recompensa acumulada versus estimação dos parâmetros}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/parte2_tradeoff_recompensa_estimacao.png}
+\caption{Trade-off entre recompensa acumulada e qualidade de estimação global dos cinco $\lambda_a$.}
+\end{figure}
+
+A política que maximiza recompensa acumulada não é a que melhor estima todos os $\lambda_a$. A alocação uniforme teve o menor RMSE global, pois forneceu amostras balanceadas de todas as campanhas. Em contrapartida, teve a pior recompensa acumulada. Thompson Sampling estimou muito bem o $\lambda$ da campanha 5, mas estimou pior os demais braços, porque quase não os amostrou depois que a melhor campanha ficou evidente. UCB e $\epsilon$-greedy ocupam posições intermediárias: perdem recompensa por explorar mais, mas ganham informação sobre campanhas subótimas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/parte2_estimativas_lambdas.png}
+\caption{Estimativas posteriores médias dos $\lambda_a$ ao fim do experimento. A linha tracejada representa os valores verdadeiros.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Estimativas posteriores médias dos cinco $\lambda_a$ ao fim do experimento.}
+\label{tab:p2-est}
+\resizebox{0.80\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Política & C1 & C2 & C3 & C4 & C5 \\
+\midrule
+Uniforme & 18,00 & 20,00 & 21,00 & 22,99 & 26,99 \\
+Greedy & 17,81 & 19,24 & 19,96 & 21,32 & 25,83 \\
+Epsilon-greedy & 17,97 & 19,95 & 20,89 & 22,77 & 26,95 \\
+UCB & 17,10 & 19,08 & 20,12 & 22,30 & 27,00 \\
+Thompson Sampling & 17,01 & 18,84 & 19,81 & 21,82 & 26,99 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+A Figura das estimativas mostra um detalhe relevante: as políticas mais exploratórias estimam melhor os braços ruins, enquanto as políticas focadas em recompensa deixam as campanhas subótimas com estimativas puxadas pela priori e por poucas observações. Isso não é necessariamente um defeito se o objetivo operacional é maximizar cadastros. Porém, se o objetivo científico ou gerencial também inclui comparar todas as campanhas com precisão, a política de maior recompensa pode ser inadequada.
+
+\subsection{Respostas às perguntas da Parte 2}
+
+\textbf{1. Quais políticas obtêm maior recompensa acumulada?} Thompson Sampling obteve a maior recompensa média. UCB ficou em segundo lugar, seguido por greedy e $\epsilon$-greedy. A alocação uniforme teve desempenho muito inferior, pois continuou distribuindo tráfego para campanhas subótimas.
+
+\textbf{2. Quais políticas exploram mais? Quais exploram menos?} A alocação uniforme explora mais, mas sem aprendizado. Entre as políticas adaptativas, $\epsilon$-greedy e UCB exploram mais do que Thompson Sampling; greedy explora menos e rapidamente se fixa no braço que parece melhor. A entropia de alocação confirma esse padrão: greedy teve a menor entropia entre as políticas adaptativas, enquanto $\epsilon$-greedy e UCB mantiveram diversidade maior de escolhas.
+
+\textbf{3. A política greedy é competitiva? Em que situações ela falha?} Greedy pode parecer competitiva em média quando as diferenças entre braços são grandes e a melhor campanha é identificada cedo. Entretanto, ela falha quando as primeiras observações favorecem por acaso uma campanha subótima. Como não há exploração deliberada, a política pode ficar presa nessa escolha. No experimento, essa falha aparece na alta variabilidade da recompensa final e na probabilidade de aprisionamento subótimo.
+
+\textbf{4. A política que maximiza recompensa acumulada também estima bem todos os $\lambda_a$?} Não necessariamente. Thompson Sampling maximizou a recompensa, mas estimou pior os $\lambda_a$ dos braços pouco escolhidos. A alocação uniforme estimou melhor todos os parâmetros, mas teve recompensa baixa. Portanto, a melhor política depende do objetivo: maximização operacional de cadastros ou inferência equilibrada sobre todas as campanhas.
+
+\textbf{5. O modelo Poisson é adequado para o exemplo? Quais limitações ele tem?} O modelo Poisson é um ponto de partida adequado para contagens diárias, pois modela diretamente o número de cadastros. No entanto, ele assume independência, taxa constante dentro de cada campanha e igualdade entre média e variância. Essas hipóteses são fortes para dados reais de marketing, que costumam ter sazonalidade, heterogeneidade de público, variação no volume de visitantes, efeito de dia da semana, autocorrelação, campanhas simultâneas e possível sobredispersão.
+
+\textbf{6. Que mudanças seriam necessárias para tornar o exemplo mais realista?} Um modelo mais realista poderia incluir exposição diária como offset, por exemplo número de visitantes ou impressões; efeitos de calendário; sobredispersão via Binomial Negativa; efeitos hierárquicos por campanha; covariáveis de usuário, canal ou segmento; parâmetros que mudam no tempo; custos por campanha; atrasos na observação dos cadastros; e uma formulação contextual, na qual a melhor campanha depende do perfil do visitante.
+
+\section{Conclusão}
+
+A Parte 1 mostra que inferência após seleção exige cuidado: escolher o braço com melhor resultado observado altera a distribuição do estimador e torna ingênuos os intervalos usuais. O problema não desaparece apenas porque o experimento tem muitas observações; ele está ligado à regra de seleção e à adaptação da coleta.
+
+A Parte 2 mostra que a escolha da política depende do objetivo. Thompson Sampling foi a melhor escolha para maximizar recompensa acumulada no cenário simulado. UCB e $\epsilon$-greedy sacrificaram parte da recompensa em troca de mais exploração. Greedy teve risco elevado de ficar presa em decisões iniciais ruins. A alocação uniforme foi ruim operacionalmente, mas útil como referência para estimação equilibrada de todos os braços.
+
+Em aplicações reais, portanto, é essencial definir se o objetivo principal é ganhar recompensa durante o experimento, estimar todos os efeitos com precisão, ou produzir inferência válida após uma decisão adaptativa. Esses objetivos são relacionados, mas não equivalentes.
+
+\end{document}
