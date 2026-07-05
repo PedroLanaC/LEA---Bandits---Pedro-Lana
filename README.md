@@ -6,16 +6,15 @@ Link do repositório: https://github.com/PedroLanaC/LEA---Bandits---Pedro-Lana
 
 ## Arquivos principais
 
-- `relatorio_LEA_bandits_exploratorio.pdf`: relatório final em PDF.
-- `relatorio_LEA_bandits_exploratorio.tex`: fonte LaTeX do relatório.
-- `lea_bandits_solution_exploratorio.py`: script que reproduz as simulações, tabelas e figuras.
-- `figures/`: gráficos gerados pelo script.
-- `*.csv`: tabelas de resultados intermediários e finais.
+- `Relatorio_LEA_Bandits_PedroLana.pdf`: relatório final em PDF.
+- `Relatorio_LEA_Bandits_PedroLana.tex`: fonte LaTeX do relatório.
+- `lea_bandits_pedrolana.py`: script que reproduz as simulações, tabelas e figuras.
+
 
 ## Como reproduzir
 
 ```bash
-python lea_bandits_solution_exploratorio.py
+python lea_bandits_pedrolana.py
 ```
 
 O script usa `numpy`, `pandas` e `matplotlib`.
@@ -23,7 +22,6 @@ O script usa `numpy`, `pandas` e `matplotlib`.
 Depois, compile o relatório com:
 
 ```bash
-pdflatex relatorio_LEA_bandits_exploratorio.tex
-pdflatex relatorio_LEA_bandits_exploratorio.tex
+pdflatex Relatorio_LEA_Bandits_PedroLana.tex
 ```
 
